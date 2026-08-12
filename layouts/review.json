@@ -1,0 +1,6 @@
+{
+  "name": "review",
+  "session": "review",
+  "root": "~/src",
+  "windows": "diff,notes,tests"
+}

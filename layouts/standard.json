@@ -1,0 +1,6 @@
+{
+  "name": "standard",
+  "session": "work",
+  "root": "~/src",
+  "windows": "editor,shell,logs"
+}
