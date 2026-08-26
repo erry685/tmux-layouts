@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# tmux-up: create or attach a tmux session described by a JSON layout file.
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=../lib/layouts.sh
+. "$SCRIPT_DIR/../lib/layouts.sh"
+
+usage() {
+  cat <<'EOF'
+usage: tmux-up [options] <layout>
+
+  --list            print available layout names
+  --dry-run         print the tmux commands without running them
+  --root DIR        override the layout root directory
+  --session NAME    override the session name
+  -h, --help        show this message
+EOF
+}
+
+list=0
+dry=0
+root=""
+session=""
+layout=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --list) list=1; shift ;;
+    --dry-run) dry=1; shift ;;
+    --root) root=${2:?--root needs a value}; shift 2 ;;
+    --session) session=${2:?--session needs a value}; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; break ;;
+    -*) printf 'unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    *) layout=$1; shift ;;
+  esac
+done
+
+if [ "$list" -eq 1 ]; then
+  list_layouts
+  exit 0
+fi
+
+if [ -z "$layout" ]; then
+  usage >&2
+  exit 2
+fi
+
+if ! valid_layout_name "$layout"; then
+  printf 'invalid layout name: %s\n' "$layout" >&2
+  exit 2
+fi
+
+if ! file=$(layout_path "$layout"); then
+  printf 'no such layout: %s\n' "$layout" >&2
+  exit 3
+fi
+
+[ -n "$session" ] || session=$(layout_field "$file" session)
+[ -n "$root" ] || root=$(layout_field "$file" root)
+windows=$(layout_field "$file" windows)
+
+if [ -z "$session" ] || [ -z "$windows" ]; then
+  printf 'layout %s is missing session or windows\n' "$layout" >&2
+  exit 4
+fi
+
+root=$(expand_home "$root")
+
+run() {
+  if [ "$dry" -eq 1 ]; then
+    printf '%s\n' "$*"
+  else
+    "$@"
+  fi
+}
+
+if [ "$dry" -eq 0 ] && tmux has-session -t "$session" 2>/dev/null; then
+  exec tmux attach-session -t "$session"
+fi
+
+first=1
+old_ifs=$IFS
+IFS=,
+for name in $windows; do
+  IFS=$old_ifs
+  if [ "$first" -eq 1 ]; then
+    run tmux new-session -d -s "$session" -n "$name" -c "$root"
+    first=0
+  else
+    run tmux new-window -t "$session" -n "$name" -c "$root"
+  fi
+  IFS=,
+done
+IFS=$old_ifs
+
+if [ "$dry" -eq 0 ]; then
+  exec tmux attach-session -t "$session"
+fi
