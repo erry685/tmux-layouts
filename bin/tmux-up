@@ -76,6 +76,11 @@ run() {
   fi
 }
 
+if ! command -v tmux >/dev/null 2>&1; then
+  printf 'tmux not found; showing the plan instead\n' >&2
+  dry=1
+fi
+
 if [ "$dry" -eq 0 ] && tmux has-session -t "$session" 2>/dev/null; then
   exec tmux attach-session -t "$session"
 fi
