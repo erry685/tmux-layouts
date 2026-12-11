@@ -67,6 +67,13 @@ case $out in
   *) bad "dry run last window" ;;
 esac
 
+review=$(./bin/tmux-up review --dry-run)
+
+case $review in
+  *"new-session -d -s review -n diff"*) ok "review layout session" ;;
+  *) bad "review layout session" ;;
+esac
+
 if ./bin/tmux-up nope >/dev/null 2>&1; then
   bad "missing layout exits non-zero"
 else
